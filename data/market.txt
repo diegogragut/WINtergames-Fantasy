@@ -73,7 +73,7 @@
 3 | Sebastian Solera | CB
 3 | Matias Quiros | CB
 3 | Emiliano Guier | ST
-3 | Alberto Jimenez | CB
+3 | Alberto Ramirez | CB
 3 | Campanazo | CB
 3 | Mosquito | CB
 3 | Alejandro Soto | CB

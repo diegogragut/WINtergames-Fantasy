@@ -96,7 +96,7 @@ insert into public.player_prices (player_id, pos, rating, price) values
   ('brasimoreros--martin-castro', 'CB', 5, 8),
   ('brasimoreros--stefan-matzen', 'ST', 8, 17),
   ('brasimoreros--tomas-quijano', 'ST', 5, 8),
-  ('guarani-fc--alberto-jimenez', 'CB', 3, 4),
+  ('guarani-fc--alberto-ramirez', 'CB', 3, 4),
   ('guarani-fc--alessio-riggioni', 'ST', 7, 13),
   ('guarani-fc--bogis', 'ST', 6, 10),
   ('guarani-fc--diego-quiros', 'ST', 3, 4),
