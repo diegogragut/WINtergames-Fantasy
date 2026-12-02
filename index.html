@@ -1282,6 +1282,7 @@ function addPlayer(pid) {
   const d = S.draft;
   if (d.slots.includes(pid)) return;
   const p = PBYID[pid], team = p.team;
+  if (!inMarket(p)) { setMsg(`${p.team} is out of the tournament, so ${p.name} can't be bought.`); render(); return; }
   if (p.price == null) { setMsg(`${p.name} doesn't have a price yet, so he can't be picked.`); render(); return; }
   if ((teamCounts(d.slots)[team] || 0) >= MAX_PER_TEAM) { setMsg(TEAM_ERR); render(); return; }
   const left = BUDGET - squadCost(d.slots);
@@ -1475,6 +1476,10 @@ function stateJSON(totals) {
     total_points: managerPoints(S.uid, totals),
   };
 }
+// Semi-finals: only players from the four teams still playing can be bought.
+// Players from other teams already in a squad can still be sold.
+const MARKET_TEAMS = ["Ayotazo FC", "Guaraní FC", "JogoBonito", "Limon 2000"];
+const inMarket = p => MARKET_TEAMS.includes(p.team);
 function renderMarket(totals) {
   const fp = $("f-pos").value, ft = $("f-team").value, fs = $("f-sort").value, q = slug($("f-q").value || "");
   const { c, n } = selectionPct();
@@ -1486,6 +1491,7 @@ function renderMarket(totals) {
   } else hint.hidden = true;
   const left = BUDGET - squadCost(S.draft.slots);
   const rows = PLAYERS.filter(p => {
+    if (!inMarket(p)) return false;
     if (fp !== "ALL" && p.pos !== fp) return false;
     if (ft !== "ALL" && p.team !== ft) return false;
     if (q && !slug(p.name).includes(q)) return false;
@@ -1831,9 +1837,9 @@ $("team-cancel").addEventListener("click", () => { if (S.profile?.status === "ap
 ["f-pos","f-team","f-sort"].forEach(id => $(id).addEventListener("change", () => renderMarket(playerTotals())));
 $("f-q").addEventListener("input", () => renderMarket(playerTotals()));
 const teamOptions = TEAMS.map(([n]) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
-$("f-team").insertAdjacentHTML("beforeend", teamOptions);
+$("f-team").insertAdjacentHTML("beforeend", MARKET_TEAMS.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join(""));
 $("t-fav").insertAdjacentHTML("beforeend", teamOptions);
-$("mkt-count").textContent = `${PLAYERS.length} players · ${TEAMS.length} WINter teams`;
+$("mkt-count").textContent = `${PLAYERS.filter(inMarket).length} players · ${MARKET_TEAMS.length} semi-final teams`;
 
 /* ---------- Boot ---------- */
 (async () => {
