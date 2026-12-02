@@ -1768,7 +1768,10 @@ document.addEventListener("click", e => {
   if (act === "goto-market") {
     e.preventDefault();
     if (location.hash !== "#squad") location.hash = "#squad";
-    setTimeout(() => $("market").scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    setTimeout(() => { // land just below the sticky header
+      const head = document.querySelector("header.top").offsetHeight;
+      scrollTo({ top: $("market").getBoundingClientRect().top + scrollY - head - 8, behavior: "smooth" });
+    }, 50);
     return;
   }
   if (act === "target") { const i = +b.dataset.slot; S.target = S.target === i ? null : i; setMsg(null); render(); if (S.target != null && innerWidth <= 900) $("market").scrollIntoView({ behavior: "smooth", block: "start" }); }
