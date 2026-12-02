@@ -694,9 +694,11 @@ const FIXTURES = [
   ["m10","Limon Stars","Guadamuz","2026-11-19T12:30"],
   ["m11","Guaraní FC","Brasimoreros","2026-11-23T12:30"],
   ["m12","La Granja FC","Limon 2000","2026-11-23T12:30"],
-].map(([id, home, away, local]) => {
+  ["m13","Guaraní FC","JogoBonito","2026-12-02T12:30","Knockout"],
+  ["m14","Limon 2000","Ayotazo FC","2026-12-02T12:30","Knockout"],
+].map(([id, home, away, local, stage]) => {
   const at = new Date(local + ":00-06:00");
-  return { id, home, away, local, group: GROUP[home], at, end: new Date(at.getTime() + MATCH_MINUTES * 60000) };
+  return { id, home, away, local, stage: stage || "Group " + GROUP[home], group: GROUP[home], at, end: new Date(at.getTime() + MATCH_MINUTES * 60000) };
 });
 const DEADLINE = FIXTURES[0].at;
 const SLOTS = ["GK","CB","CB","ST","ST","BENCH","BENCH"]; // 1 GK, 2 CB, 2 ST + 2 bench
@@ -1520,7 +1522,7 @@ function renderMatches() {
   if (S.openEditor) return; // keep typed values while editing
   const byDay = {};
   FIXTURES.forEach(f => (byDay[fmtDay(f.at)] ||= []).push(f));
-  $("matches-sub").textContent = "12 matches, Nov 12 – Nov 23. Times are Costa Rica time. Tap Players to see both teams." + (S.owner ? " As organizer, open a match to enter its result." : "");
+  $("matches-sub").textContent = `${FIXTURES.length} matches, ${FIXTURES[0].at.toLocaleDateString("en-US", { timeZone: "America/Costa_Rica", month: "short", day: "numeric" })} – ${FIXTURES[FIXTURES.length - 1].at.toLocaleDateString("en-US", { timeZone: "America/Costa_Rica", month: "short", day: "numeric" })}. Times are Costa Rica time. Tap Players to see both teams.` + (S.owner ? " As organizer, open a match to enter its result." : "");
   setHTML("days", Object.entries(byDay).map(([day, list]) => `<div class="day"><h3>${esc(day)}</h3>${list.map(fixtureHTML).join("")}</div>`).join(""));
 }
 function fixtureHTML(f) {
@@ -1528,7 +1530,7 @@ function fixtureHTML(f) {
   const th = TEAM[f.home], ta = TEAM[f.away];
   return `<div class="fixture" id="fx-${f.id}">
     <div class="fx-row">
-      <div class="fx-time num">${fmtTime(f.at)}–${fmtTime(f.end)}<span class="fx-group">Group ${f.group}</span></div>
+      <div class="fx-time num">${fmtTime(f.at)}–${fmtTime(f.end)}<span class="fx-group">${f.stage}</span></div>
       <div class="fx-team home">${esc(f.home)} <span class="tdot" style="--team:${th.color}"></span></div>
       <div class="fx-score num ${played ? "" : "vs"}">${played ? `${+s.hs} – ${+s.as}<div class="fx-badge">Full time</div>` : "vs"}</div>
       <div class="fx-team"><span class="tdot" style="--team:${ta.color}"></span> ${esc(f.away)}</div>
