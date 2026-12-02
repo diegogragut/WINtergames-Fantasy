@@ -636,7 +636,7 @@ tr.pvrow td { padding: 0 8px 14px; background: rgba(142, 214, 255, .06); }
         <table class="scoretable"><tbody>
           <tr><td>Goal</td><td class="pos-pts">+5</td></tr>
           <tr><td>Assist</td><td class="pos-pts">+2</td></tr>
-          <tr><td>Match win (every player on the winning team)</td><td class="pos-pts">+1</td></tr>
+          <tr><td>Match win (every player on the winning team; a penalty shoot-out win counts)</td><td class="pos-pts">+1</td></tr>
           <tr><td>Goalkeeper clean sheet</td><td class="pos-pts">+3</td></tr>
           <tr><td>Each goal conceded (CBs and goalkeeper)</td><td class="neg-pts">−1</td></tr>
           <tr><td>Yellow card</td><td class="neg-pts">−2</td></tr>
@@ -913,7 +913,7 @@ function playerTotals() {
     if (!s) return;
     const before = Object.fromEntries(PLAYERS.map(p => [p.id, { ...t[p.id] }]));
     const hs = +s.hs || 0, as = +s.as || 0;
-    const winner = hs > as ? f.home : as > hs ? f.away : null;
+    const winner = hs > as ? f.home : as > hs ? f.away : s.pen === "home" ? f.home : s.pen === "away" ? f.away : null; // a shoot-out win counts as a win
     if (winner) TEAM[winner].players.forEach(p => t[p.id].w += 1);
     // Goals conceded: −1 per goal for the team's CBs and its goalkeeper
     // (the keeper recorded for the match, or the team's GKs if none was recorded).
@@ -1258,7 +1258,7 @@ async function loadAll() {
   hideNotice();
   S.profiles = Object.fromEntries(pr.data.map(r => [r.id, r]));
   S.squads = Object.fromEntries(sq.data.map(r => [r.user_id, { ...r, slots: (r.slots || []).concat(Array(7)).slice(0, 7).map(x => PBYID[x] ? x : null) }]));
-  S.stats = Object.fromEntries(st.data.map(r => [r.match_id, { hs: r.home_score, as: r.away_score, gk: { home: r.gk_home || "", away: r.gk_away || "" }, ev: r.events || {} }]));
+  S.stats = Object.fromEntries(st.data.map(r => [r.match_id, { hs: r.home_score, as: r.away_score, gk: { home: r.gk_home || "", away: r.gk_away || "" }, ev: r.events || {}, pen: r.pen_winner || "" }]));
   S.positions = Object.fromEntries(po.data.map(r => [r.player_id, r.pos]));
   if (S.profiles[S.uid]) S.profile = S.profiles[S.uid];
   if (S.profile && S.profile.status !== "approved") { // approval was taken away while they were in the app
@@ -1543,7 +1543,7 @@ function fixtureHTML(f) {
     <div class="fx-row">
       <div class="fx-time num">${fmtTime(f.at)}–${fmtTime(f.end)}<span class="fx-group">${f.stage}</span></div>
       <div class="fx-team home">${esc(f.home)} <span class="tdot" style="--team:${th.color}"></span></div>
-      <div class="fx-score num ${played ? "" : "vs"}">${played ? `${+s.hs} – ${+s.as}<div class="fx-badge">Full time</div>` : "vs"}</div>
+      <div class="fx-score num ${played ? "" : "vs"}">${played ? `${+s.hs} – ${+s.as}<div class="fx-badge">${penText(f, s) || "Full time"}</div>` : "vs"}</div>
       <div class="fx-team"><span class="tdot" style="--team:${ta.color}"></span> ${esc(f.away)}</div>
       <div class="fx-act"><button class="btn" data-act="roster" data-mid="${f.id}" aria-expanded="${S.openRoster === f.id}">${S.openRoster === f.id ? "Hide players" : "Players"}</button>${S.owner ? `<button class="btn" data-act="edit" data-mid="${f.id}">${played ? "Edit result" : "Enter result"}</button>` : ""}</div>
     </div>
@@ -1551,6 +1551,7 @@ function fixtureHTML(f) {
     ${S.openEditor === f.id ? editorHTML(f) : ""}
   </div>`;
 }
+const penText = (f, s) => +s.hs === +s.as && (s.pen === "home" || s.pen === "away") ? `${esc(s.pen === "home" ? f.home : f.away)} won on penalties` : "";
 /* Both teams' players for a match, visible to everyone. */
 const POS_ORDER = { GK: 0, CB: 1, ST: 2 };
 function rosterHTML(f) {
@@ -1594,7 +1595,9 @@ function editorHTML(f) {
     <div class="ed-score"><span class="eyebrow">Final score</span>
       <input type="number" min="0" id="ed-${f.id}-hs" value="${played ? +s.hs : 0}" aria-label="${esc(f.home)} goals">
       <span>–</span>
-      <input type="number" min="0" id="ed-${f.id}-as" value="${played ? +s.as : 0}" aria-label="${esc(f.away)} goals"></div>
+      <input type="number" min="0" id="ed-${f.id}-as" value="${played ? +s.as : 0}" aria-label="${esc(f.away)} goals">
+      <label><span class="eyebrow">If drawn, won on penalties by</span>
+        <select id="ed-${f.id}-pen"><option value="">No penalties</option><option value="home" ${s.pen === "home" ? "selected" : ""}>${esc(f.home)}</option><option value="away" ${s.pen === "away" ? "selected" : ""}>${esc(f.away)}</option></select></label></div>
     <div class="ed-teams">${side(f.home, "home")}${side(f.away, "away")}</div>
     <div class="actions"><button class="btn primary" data-act="ed-save" data-mid="${f.id}">Save result</button>
       <button class="btn" data-act="ed-cancel">Cancel</button>
@@ -1609,11 +1612,12 @@ async function saveResult(mid) {
     const e = { g: v(`ed-${mid}-${p.id}-g`), a: v(`ed-${mid}-${p.id}-a`), y: v(`ed-${mid}-${p.id}-y`), r: v(`ed-${mid}-${p.id}-r`) };
     if (e.g || e.a || e.y || e.r) events[p.id] = e;
   });
-  const row = { match_id: mid, home_score: v(`ed-${mid}-hs`), away_score: v(`ed-${mid}-as`), gk_home: $(`ed-${mid}-home-gk`).value || null, gk_away: $(`ed-${mid}-away-gk`).value || null, events, updated_at: new Date().toISOString() };
+  const hs = v(`ed-${mid}-hs`), as = v(`ed-${mid}-as`);
+  const row = { match_id: mid, home_score: hs, away_score: as, pen_winner: hs === as ? ($(`ed-${mid}-pen`).value || null) : null, gk_home: $(`ed-${mid}-home-gk`).value || null, gk_away: $(`ed-${mid}-away-gk`).value || null, events, updated_at: new Date().toISOString() };
   $("ed-msg").textContent = "Saving…"; $("ed-msg").className = "";
   const { error } = await S.sb.from("match_stats").upsert(row);
   if (error) { $("ed-msg").textContent = "Couldn't save: " + error.message; $("ed-msg").className = "err"; return; }
-  S.stats[mid] = { hs: row.home_score, as: row.away_score, gk: { home: row.gk_home || "", away: row.gk_away || "" }, ev: events };
+  S.stats[mid] = { hs: row.home_score, as: row.away_score, gk: { home: row.gk_home || "", away: row.gk_away || "" }, ev: events, pen: row.pen_winner || "" };
   S.openEditor = null; render();
 }
 async function clearResult(mid) {
