@@ -418,7 +418,7 @@ tr.pvrow td { padding: 0 8px 14px; background: rgba(142, 214, 255, .06); }
     </div>
     <div class="gate-facts">
       <div><b>7</b><span>players</span></div>
-      <div><b>2</b><span>max per team</span></div>
+      <div><b>4</b><span>max per team</span></div>
       <div><b>12</b><span>matches</span></div>
     </div>
     <button class="google-btn" id="google-btn" type="button">
@@ -625,7 +625,7 @@ tr.pvrow td { padding: 0 8px 14px; background: rgba(142, 214, 255, .06); }
           <li>Starters: 1 GK, 2 CB and 2 ST. The bench takes any position. Only starters score; the bench earns 0.</li>
           <li><strong>Captain (C):</strong> tap a player's shirt to make him captain. His points count double. You need a captain to save your squad. A captain on the bench scores 0, like any bench player.</li>
           <li>Prices come from each player's rating: 10 = 25M, 9 = 21M, 8 = 17M, 7 = 13M, 6 = 10M, 5 = 8M, 4 = 6M, 3 = 4M, 2 = 2M.</li>
-          <li>Maximum <strong>2 players</strong> from any one WINter team.</li>
+          <li>Maximum <strong>4 players</strong> from any one WINter team (raised from 2 for the final, Guaraní FC vs Ayotazo FC).</li>
           <li>Make changes whenever squads are open. Use <strong>⇅</strong> on a bench player to swap him with a starter in the same position.</li>
           <li>Squads lock automatically on every match day from <strong>12:25 to 13:15</strong> (5 minutes before kick-off until the matches end), and are open the rest of the time. Your changes save automatically, so whatever you have when squads lock is what plays. While squads are locked nobody can change players or captain. Organizers can lock or unlock squads for everyone, and can close the transfer market on its own: then nobody can buy or sell players, but swaps with the bench and captain changes still work.</li>
           <li>Only complete squads score. Each match is scored with your squad exactly as it was at that match's kick-off, so changes made later only count from the next match. Points already earned never change: a new captain or a new player only scores from the next kick-off on. The points on each player's card are what he has earned for that team.</li>
@@ -701,6 +701,7 @@ const FIXTURES = [
   ["m12","La Granja FC","Limon 2000","2026-11-23T12:30"],
   ["m13","Guaraní FC","JogoBonito","2026-12-02T12:30","Knockout"],
   ["m14","Limon 2000","Ayotazo FC","2026-12-02T12:30","Knockout"],
+  ["m15","Guaraní FC","Ayotazo FC","2026-12-03T12:30","Final"],
 ].map(([id, home, away, local, stage]) => {
   const at = new Date(local + ":00-06:00");
   return { id, home, away, local, stage: stage || "Group " + GROUP[home], group: GROUP[home], at, end: new Date(at.getTime() + MATCH_MINUTES * 60000) };
@@ -708,8 +709,8 @@ const FIXTURES = [
 const DEADLINE = FIXTURES[0].at;
 const SLOTS = ["GK","CB","CB","ST","ST","BENCH","BENCH"]; // 1 GK, 2 CB, 2 ST + 2 bench
 const ROLES = ["GK","CB","ST"];
-const MAX_PER_TEAM = 2;
-const TEAM_ERR = "Invalid Squad: Maximum 2 players permitted from a single WINter team.";
+const MAX_PER_TEAM = 4; // raised from 2 for the final (only two teams left)
+const TEAM_ERR = "Invalid Squad: Maximum 4 players permitted from a single WINter team.";
 
 const slug = s => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const HUES = [28, 140, 200, 45, 350, 270, 170, 95, 225, 10, 60, 315];
@@ -1343,7 +1344,7 @@ async function save(lock = false, auto = false) {
   render();
 }
 // Auto-save: every complete squad that passes the rules (7 players, captain picked, budget,
-// 2 per team, positions) is saved a moment later, so the squad that's there when squads lock is the one that plays.
+// per-team limit, positions) is saved a moment later, so the squad that's there when squads lock is the one that plays.
 let autoTimer = null;
 const draftKey = () => JSON.stringify([S.draft.slots, S.draft.captain]);
 function canAutoSave() {
@@ -1418,7 +1419,7 @@ function renderSquad(totals) {
   $("mypts").textContent = managerPoints(S.uid, totals);
 
   const slots = S.draft.slots, n = slots.filter(Boolean).length, tc = teamCounts(slots);
-  const chips = Object.entries(tc).sort().map(([t, c]) => `<span class="chip ${c > 2 ? "over" : c === 2 ? "full" : ""}">${esc(TEAM[t].abbr)} ${c}/2</span>`).join("");
+  const chips = Object.entries(tc).sort().map(([t, c]) => `<span class="chip ${c > MAX_PER_TEAM ? "over" : c === MAX_PER_TEAM ? "full" : ""}">${esc(TEAM[t].abbr)} ${c}/${MAX_PER_TEAM}</span>`).join("");
   const errs = validation(slots);
   let actions;
   if (isLocked()) {
@@ -1450,7 +1451,7 @@ function renderSquad(totals) {
     ? `<div class="capline need"><span>Swapping <b>${esc(swapP.name)}</b> (${swapP.pos}): tap a highlighted ${swapP.pos} on the pitch, or tap <b>⇅</b> again to cancel.</span></div>`
     : n === 0 && !isLocked() ? `<div class="deadline">Tap an empty slot or press <b>Add</b> in the transfer market to start picking.</div>` : "";
   setHTML("status", `
-    <div class="status-row"><span class="count num">Players ${n}/7 selected</span><span class="deadline">Max 2 per WINter team</span><div class="chips">${chips}</div></div>
+    <div class="status-row"><span class="count num">Players ${n}/7 selected</span><span class="deadline">Max ${MAX_PER_TEAM} per WINter team</span><div class="chips">${chips}</div></div>
     ${budget}
     ${marketNote}
     ${captainLine}
@@ -1478,7 +1479,7 @@ function stateJSON(totals) {
 }
 // Semi-finals: only players from the four teams still playing can be bought.
 // Players from other teams already in a squad can still be sold.
-const MARKET_TEAMS = ["Ayotazo FC", "Guaraní FC", "JogoBonito", "Limon 2000"];
+const MARKET_TEAMS = ["Ayotazo FC", "Guaraní FC"]; // the final
 const inMarket = p => MARKET_TEAMS.includes(p.team);
 function renderMarket(totals) {
   const fp = $("f-pos").value, ft = $("f-team").value, fs = $("f-sort").value, q = slug($("f-q").value || "");
@@ -1843,7 +1844,7 @@ $("f-q").addEventListener("input", () => renderMarket(playerTotals()));
 const teamOptions = TEAMS.map(([n]) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
 $("f-team").insertAdjacentHTML("beforeend", MARKET_TEAMS.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join(""));
 $("t-fav").insertAdjacentHTML("beforeend", teamOptions);
-$("mkt-count").textContent = `${PLAYERS.filter(inMarket).length} players · ${MARKET_TEAMS.length} semi-final teams`;
+$("mkt-count").textContent = `${PLAYERS.filter(inMarket).length} players · the 2 finalists`;
 
 /* ---------- Boot ---------- */
 (async () => {
